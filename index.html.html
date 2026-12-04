@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rutas de evacuación sísmica · Sector 2, Grupo 9, Villa El Salvador</title>
+<style>
+:root{--bg:#f3f5f7;--card:#fff;--tx:#18202b;--mut:#5d6877;--bd:#d5dbe3;--ac:#1456d6;--lo:#2a8a55;--me:#cf8f00;--hi:#c13a2c;--sh:#444;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#11161d;--card:#1a212b;--tx:#e8edf3;--mut:#9aa6b5;--bd:#2d3846;--ac:#6ea0ff;--lo:#4cc083;--me:#f0b429;--hi:#f06a5c;--sh:#b9c2cf}}
+:root[data-theme="dark"]{--bg:#11161d;--card:#1a212b;--tx:#e8edf3;--mut:#9aa6b5;--bd:#2d3846;--ac:#6ea0ff;--lo:#4cc083;--me:#f0b429;--hi:#f06a5c;--sh:#b9c2cf}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{padding:18px 20px 6px;max-width:1280px;margin:auto}
+h1{font-size:1.45rem;margin:0 0 4px;letter-spacing:-.01em}
+header p{margin:0;color:var(--mut);max-width:70ch}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:16px;padding:14px 20px 28px;max-width:1280px;margin:auto}
+@media(max-width:900px){.app{grid-template-columns:1fr;padding:12px}}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px}
+.card h2{font-size:1rem;margin:0 0 8px}
+main{align-self:start;position:sticky;top:12px}
+@media(max-width:900px){main{position:static}}
+svg{width:100%;height:auto;display:block;touch-action:none;user-select:none}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:.82rem;color:var(--mut);margin-top:8px}
+.legend i{display:inline-block;width:22px;height:0;border-top:4px solid;vertical-align:middle;margin-right:5px}
+aside{display:flex;flex-direction:column;gap:12px}
+label{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:6px 0;font-size:.9rem}
+select,input[type=number],textarea,button{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:6px 8px}
+input[type=number]{width:84px}
+button{cursor:pointer;background:var(--ac);color:#fff;border-color:var(--ac)}
+button.sec{background:var(--bg);color:var(--tx);border-color:var(--bd)}
+textarea{width:100%;min-height:120px;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.big{font-size:1.5rem;font-weight:650;letter-spacing:-.01em}
+.mut{color:var(--mut);font-size:.85rem}
+.kpis{display:flex;gap:18px;margin:8px 0}
+.warn{border-left:4px solid var(--me);padding-left:10px;margin:8px 0}
+details summary{cursor:pointer;font-weight:600}
+.tw{max-height:300px;overflow:auto}
+table{border-collapse:collapse;width:100%;font-size:.82rem}
+th,td{padding:4px 6px;border-bottom:1px solid var(--bd);text-align:left}
+tr[data-n]{cursor:pointer}tr.on{background:color-mix(in srgb,var(--ac) 16%,transparent)}
+.foot{font-size:.8rem;color:var(--mut)}
+</style>
+</head>
+<body>
+<header>
+<h1>Rutas de evacuación sísmica hacia el parque</h1>
+<p>Sector 2, Grupo 9 · Villa El Salvador. Toque su esquina en el mapa y vea el camino más seguro hacia el punto de reunión. Cada tramo suma su distancia más una penalización por riesgo (veredas angostas, viviendas precarias, cables).</p>
+</header>
+<div class="app">
+<main class="card">
+<svg id="map" viewBox="0 0 1000 780" role="img" aria-label="Mapa esquemático de la red de evacuación"></svg>
+<div class="legend">
+<span><i style="border-color:var(--lo)"></i>Riesgo bajo</span><span><i style="border-color:var(--me)"></i>Riesgo medio</span><span><i style="border-color:var(--hi)"></i>Riesgo alto</span>
+<span><i style="border-color:var(--ac)"></i>Ruta segura</span><span><i style="border-color:var(--sh);border-top-style:dashed"></i>Ruta más corta</span>
+</div>
+<p class="mut" style="margin:8px 0 0">Toque un círculo para elegir origen · arrastre para reubicarlo · toque un tramo para simular que queda bloqueado.</p>
+</main>
+<aside>
+<section class="card" id="info"></section>
+<section class="card">
+<h2>Parámetros</h2>
+<label>Esquina de origen <select id="sel"></select></label>
+<label>Punto de reunión (destino) <select id="dest"></select></label>
+<label>Penalización riesgo medio (m) <input type="number" id="pm" value="25" min="0"></label>
+<label>Penalización riesgo alto (m) <input type="number" id="pa" value="60" min="0"></label>
+<label>Velocidad al caminar (m/s) <input type="number" id="v" value="1.2" min="0.4" max="2.5" step="0.1"></label>
+<label><span>Mostrar ruta más corta</span><input type="checkbox" id="oShort" checked></label>
+<label><span>Mostrar todas las rutas seguras</span><input type="checkbox" id="oTree"></label>
+<label><span>Mostrar carga por tramo (1 evacuado por esquina)</span><input type="checkbox" id="oLoad"></label>
+<label><span>Mostrar pesos en los tramos</span><input type="checkbox" id="oLab" checked></label>
+<div class="row"><button class="sec" id="bRes">Reabrir tramos bloqueados</button></div>
+</section>
+<section class="card"><details>
+<summary>Datos de la red (editar o cargar los suyos)</summary>
+<p class="mut">Una línea por tramo: <code>nodo_a,nodo_b,distancia_m,riesgo</code> con riesgo Bajo, Medio o Alto.</p>
+<textarea id="csv" spellcheck="false"></textarea>
+<div class="row"><button id="bApl">Aplicar datos</button><button class="sec" id="bEj">Restaurar ejemplo</button></div>
+<p class="mut" id="msg"></p>
+</details></section>
+<section class="card"><details open>
+<summary>Resultados de todas las esquinas</summary>
+<div class="tw"><table id="tab"></table></div>
+<div class="row"><button class="sec" id="bOut">Generar CSV de resultados</button></div>
+<textarea id="out" readonly hidden></textarea>
+</details></section>
+<p class="foot">Herramienta académica basada en el algoritmo de Dijkstra. Los niveles de riesgo se estimaron con imágenes de calle y no reemplazan las indicaciones oficiales de Defensa Civil ni del municipio.</p>
+</aside>
+</div>
+<script>
+const POS={"1":[880,60],"2":[591,165],"3":[474,136],"4":[356,175],"5":[60,101],"6":[878,181],"7":[737,237],"8":[589,295],"9":[382,305],"10":[227,269],"14":[364,410],"11":[83,233],"15":[191,423],"13":[646,394],"12":[817,384],"16":[909,578],"17":[759,539],"18":[608,500],"19":[409,511],"20":[272,565],"21":[133,626],"26":[126,740],"25":[406,637],"24":[525,670],"23":[638,629],"22":[940,694],"0":[499,406]};
+const EX="1,2,101.65,Medio\n2,3,49.38,Bajo\n3,4,51.48,Medio\n4,5,99.86,Bajo\n1,6,52.69,Bajo\n6,7,52.51,Medio\n7,8,50.66,Bajo\n2,8,52.23,Medio\n4,9,52.44,Medio\n9,10,49.59,Bajo\n10,14,98.45,Alto\n10,11,50.43,Alto\n5,11,58.29,Bajo\n11,15,99.31,Bajo\n14,15,51.86,Alto\n7,13,98.56,Alto\n12,13,51.5,Bajo\n6,12,99.32,Bajo\n12,16,99.43,Medio\n16,17,52.04,Medio\n13,17,99.77,Alto\n17,18,48.69,Medio\n19,20,47.09,Bajo\n14,20,102.53,Bajo\n20,21,52.4,Alto\n15,21,100.89,Bajo\n21,26,50.0,Bajo\n25,26,99.92,Bajo\n19,25,50.66,Alto\n24,25,51.41,Bajo\n23,24,50.14,Bajo\n18,23,52.23,Alto\n16,22,51.69,Medio\n22,23,101.18,Bajo\n0,3,102.1,Medio\n0,8,50.0,Alto\n0,9,51.06,Medio\n0,13,50.88,Bajo\n0,14,47.69,Bajo\n0,18,48.62,Alto\n0,19,47.92,Bajo\n0,24,99.79,Alto";
+const $=s=>document.querySelector(s), COL={Bajo:'var(--lo)',Medio:'var(--me)',Alto:'var(--hi)'};
+let E=[],P={},DEST=0,SEL=22,BL=new Set(),SOL,COR;
+const pen=()=>({Bajo:0,Medio:+$('#pm').value||0,Alto:+$('#pa').value||0});
+const nodes=()=>[...new Set(E.flatMap(e=>[e.a,e.b]))].sort((x,y)=>x-y);
+const f1=x=>x.toFixed(1);
+
+function parse(t){const o=[];for(const l of t.split(/\r?\n/)){const c=l.split(/[,;\t]/).map(x=>x.trim());
+ if(c.length<4||isNaN(+c[0])||isNaN(+c[1])||isNaN(+c[2]))continue;
+ const r=c[3].charAt(0).toUpperCase()+c[3].slice(1).toLowerCase();
+ if(r in COL&&+c[2]>0)o.push({a:+c[0],b:+c[1],d:+c[2],r});}return o;}
+
+function solve(mode){const pn=pen(),adj={};
+ E.forEach((e,k)=>{if(BL.has(k))return;const w=mode==='w'?e.d+pn[e.r]:e.d;(adj[e.a]??=[]).push([e.b,w,k]);(adj[e.b]??=[]).push([e.a,w,k]);});
+ const D=new Map([[DEST,0]]),pr=new Map(),dn=new Set();
+ for(;;){let u=null;for(const[n,c]of D)if(!dn.has(n)&&(u===null||c<D.get(u)))u=n;if(u===null)break;dn.add(u);
+  for(const[v,w,k]of adj[u]||[]){const c=D.get(u)+w;if(!D.has(v)||c<D.get(v)-1e-9){D.set(v,c);pr.set(v,[u,k]);}}}
+ return{D,pr};}
+function route(S,n){const ns=[n],es=[];while(n!==DEST){const p=S.pr.get(n);if(!p)return null;es.push(p[1]);n=p[0];ns.push(n);}return{ns,es};}
+const sum=(r,key)=>r.es.reduce((s,k)=>s+(key==='d'?E[k].d:pen()[E[k].r]),0);
+
+function layout(){const N=nodes(),fixed=new Set(N.filter(n=>P[n]));if(fixed.size===N.length)return;
+ N.forEach((n,i)=>{if(!P[n]){const a=6.283*i/N.length;P[n]=n===DEST?[500,390]:[500+330*Math.cos(a),390+300*Math.sin(a)];}});
+ for(let it=0;it<400;it++){const F={};N.forEach(n=>F[n]=[0,0]);
+  for(const a of N)for(const b of N)if(a<b){const dx=P[a][0]-P[b][0],dy=P[a][1]-P[b][1],r=Math.hypot(dx,dy)||1,f=12000/(r*r);
+   F[a][0]+=dx/r*f;F[a][1]+=dy/r*f;F[b][0]-=dx/r*f;F[b][1]-=dy/r*f;}
+  for(const e of E){const dx=P[e.b][0]-P[e.a][0],dy=P[e.b][1]-P[e.a][1],r=Math.hypot(dx,dy)||1,f=(r-e.d*2.6)*.08;
+   F[e.a][0]+=dx/r*f;F[e.a][1]+=dy/r*f;F[e.b][0]-=dx/r*f;F[e.b][1]-=dy/r*f;}
+  for(const n of N)if(!fixed.has(n)){P[n][0]=Math.min(960,Math.max(40,P[n][0]+Math.max(-12,Math.min(12,F[n][0]))));P[n][1]=Math.min(740,Math.max(40,P[n][1]+Math.max(-12,Math.min(12,F[n][1]))));}}}
+
+function load(){const c=E.map(()=>0);for(const n of nodes()){if(n===DEST)continue;const r=route(SOL,n);if(r)r.es.forEach(k=>c[k]++);}return c;}
+const pl=r=>r.ns.map(n=>P[n].join(',')).join(' ');
+
+function draw(){const pn=pen(),N=nodes(),r=SEL!=null&&SEL!==DEST?route(SOL,SEL):null,rc=SEL!=null&&SEL!==DEST?route(COR,SEL):null;
+ const ld=$('#oLoad').checked?load():null,mx=ld?Math.max(1,...ld):1;let s='';
+ E.forEach((e,k)=>{const a=P[e.a],b=P[e.b],bl=BL.has(k),w=e.d+pn[e.r],wd=ld?2+9*ld[k]/mx:3.5;
+  s+=`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${bl?'var(--mut)':COL[e.r]}" stroke-width="${bl?2:wd}" ${bl?'stroke-dasharray="3 7"':''} opacity="${bl?.7:.85}" stroke-linecap="round"/>`;});
+ if($('#oTree').checked)for(const n of N){if(n===DEST)continue;const q=route(SOL,n);if(q)s+=`<polyline points="${pl(q)}" fill="none" stroke="var(--ac)" stroke-width="9" opacity=".12" stroke-linejoin="round"/>`;}
+ if(rc&&$('#oShort').checked)s+=`<polyline points="${pl(rc)}" fill="none" stroke="var(--sh)" stroke-width="4" stroke-dasharray="10 8" stroke-linejoin="round" opacity=".9"/>`;
+ if(r)s+=`<polyline points="${pl(r)}" fill="none" stroke="var(--ac)" stroke-width="8" opacity=".85" stroke-linecap="round" stroke-linejoin="round"/>`;
+ E.forEach((e,k)=>{const a=P[e.a],b=P[e.b],mxp=(a[0]+b[0])/2,myp=(a[1]+b[1])/2;
+  if(BL.has(k))s+=`<text x="${mxp}" y="${myp+7}" text-anchor="middle" font-size="22" fill="var(--hi)" font-weight="700">✕</text>`;
+  else if($('#oLab').checked)s+=`<text x="${mxp}" y="${myp+4}" text-anchor="middle" font-size="12" fill="var(--tx)" stroke="var(--card)" stroke-width="4" paint-order="stroke">${ld?ld[k]:Math.round(e.d+pn[e.r])}</text>`;
+  s+=`<line data-k="${k}" x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="transparent" stroke-width="22" style="cursor:pointer"><title>Tramo ${e.a}–${e.b}: ${f1(e.d)} m, riesgo ${e.r.toLowerCase()}. Toque para ${BL.has(k)?'reabrir':'bloquear'}.</title></line>`;});
+ for(const n of N){const p=P[n],on=n===SEL,un=!SOL.D.has(n);
+  if(n===DEST)s+=`<rect data-n="${n}" x="${p[0]-22}" y="${p[1]-22}" width="44" height="44" rx="8" fill="var(--ac)" stroke="var(--tx)" stroke-width="2"/><text x="${p[0]}" y="${p[1]+6}" text-anchor="middle" font-size="17" font-weight="700" fill="#fff" pointer-events="none">P</text>`;
+  else s+=`<circle data-n="${n}" cx="${p[0]}" cy="${p[1]}" r="${on?19:15}" fill="${on?'var(--ac)':un?'var(--hi)':'var(--card)'}" stroke="var(--tx)" stroke-width="${on?3:1.6}" style="cursor:grab"/><text x="${p[0]}" y="${p[1]+4.5}" text-anchor="middle" font-size="13" font-weight="600" fill="${on||un?'#fff':'var(--tx)'}" pointer-events="none">${n}</text>`;}
+ $('#map').innerHTML=s;}
+
+function info(){const el=$('#info'),v=+$('#v').value||1.2;let h='';
+ const nb=BL.size?`<p class="warn">Hay ${BL.size} tramo(s) bloqueado(s) en la simulación.</p>`:'';
+ if(SEL==null||SEL===DEST){el.innerHTML='<h2>Su ruta</h2><p>Elija una esquina en el mapa o en la lista.</p>'+nb;return;}
+ const r=route(SOL,SEL),rc=route(COR,SEL);
+ if(!r){el.innerHTML=`<h2>Esquina ${SEL}</h2><p class="warn">Desde esta esquina no hay camino al punto de reunión con los tramos abiertos.</p>${nb}`;return;}
+ const d=sum(r,'d'),dc=sum(rc,'d'),pe=sum(r,'p'),pc=sum(rc,'p'),min=d/v/60,same=r.ns.join()===rc.ns.join();
+ h=`<h2>Su ruta desde la esquina ${SEL}</h2><div class="kpis"><div><div class="big">${Math.round(d)} m</div><div class="mut">caminando</div></div><div><div class="big">${min<1?'< 1':f1(min)} min</div><div class="mut">a ${v} m/s</div></div></div>
+ <p><b>Recorrido:</b> ${r.ns.join(' → ')} <span class="mut">(el último nodo es el parque)</span></p>`;
+ h+=same?`<p class="mut">La ruta más corta coincide con la más segura.</p>`:`<p class="warn">La ruta más corta (${Math.round(dc)} m) cruza tramos de mayor riesgo (+${Math.round(pc-pe)} m de penalización). La ruta segura añade ${Math.round(d-dc)} m (+${f1(100*(d-dc)/dc)} %) y evita ese riesgo.</p>`;
+ el.innerHTML=h+nb;}
+
+function table(){const v=+$('#v').value||1.2;let h='<tr><th>Esquina</th><th>Costo W (m)</th><th>Dist. (m)</th><th>Min</th><th>¿Cambia?</th></tr>';
+ for(const n of nodes()){if(n===DEST)continue;const r=route(SOL,n),rc=route(COR,n);
+  h+=r?`<tr data-n="${n}" class="${n===SEL?'on':''}"><td>${n}</td><td>${f1(SOL.D.get(n))}</td><td>${f1(sum(r,'d'))}</td><td>${f1(sum(r,'d')/v/60)}</td><td>${r.ns.join()===rc.ns.join()?'No':'Sí'}</td></tr>`:`<tr data-n="${n}"><td>${n}</td><td colspan="4">sin ruta</td></tr>`;}
+ $('#tab').innerHTML=h;}
+
+function fillSel(){const N=nodes(),o=N.map(n=>`<option value="${n}">${n===DEST?n+' (destino)':n}</option>`).join('');
+ $('#sel').innerHTML=o;$('#dest').innerHTML=o;$('#dest').value=DEST;if(SEL!=null&&N.includes(SEL))$('#sel').value=SEL;}
+function refresh(full){if(full){layout();fillSel();}SOL=solve('w');COR=solve('d');draw();info();table();}
+
+function apply(txt,pos){const e=parse(txt);if(!e.length){$('#msg').textContent='No se reconoció ninguna línea válida.';return;}
+ E=e;BL=new Set();P=pos?JSON.parse(JSON.stringify(pos)):{};const N=nodes();
+ if(!N.includes(DEST))DEST=N[0];if(!N.includes(SEL)||SEL===DEST)SEL=N.find(n=>n!==DEST)??null;
+ $('#msg').textContent=`${N.length} nodos y ${E.length} tramos cargados.`;refresh(true);}
+
+const svg=$('#map');let drag=null;
+function pt(ev){const m=svg.getScreenCTM().inverse(),q=new DOMPoint(ev.clientX,ev.clientY).matrixTransform(m);return[q.x,q.y];}
+svg.addEventListener('pointerdown',ev=>{const t=ev.target;
+ if(t.dataset.k!==undefined){const k=+t.dataset.k;BL.has(k)?BL.delete(k):BL.add(k);refresh();return;}
+ if(t.dataset.n!==undefined){drag={n:+t.dataset.n,x:ev.clientX,y:ev.clientY,moved:false};svg.setPointerCapture(ev.pointerId);}});
+svg.addEventListener('pointermove',ev=>{if(!drag)return;if(Math.hypot(ev.clientX-drag.x,ev.clientY-drag.y)>5)drag.moved=true;
+ if(drag.moved){const q=pt(ev);P[drag.n]=[Math.min(980,Math.max(20,q[0])),Math.min(760,Math.max(20,q[1]))];draw();}});
+svg.addEventListener('pointerup',()=>{if(drag&&!drag.moved&&drag.n!==DEST){SEL=drag.n;$('#sel').value=SEL;refresh();}drag=null;});
+$('#sel').onchange=e=>{SEL=+e.target.value;refresh();};
+$('#dest').onchange=e=>{DEST=+e.target.value;if(SEL===DEST)SEL=nodes().find(n=>n!==DEST);BL=new Set();refresh(true);};
+['pm','pa','v','oShort','oTree','oLoad','oLab'].forEach(id=>$('#'+id).addEventListener('input',()=>refresh()));
+$('#tab').onclick=e=>{const tr=e.target.closest('tr[data-n]');if(tr){SEL=+tr.dataset.n;$('#sel').value=SEL;refresh();}};
+$('#bRes').onclick=()=>{BL=new Set();refresh();};
+$('#bApl').onclick=()=>{apply($('#csv').value,null);};
+$('#bEj').onclick=()=>{$('#csv').value=EX;DEST=0;SEL=22;apply(EX,POS);};
+$('#bOut').onclick=()=>{const v=+$('#v').value||1.2;let t='esquina,ruta_segura,costo_W_m,distancia_m,tiempo_min,ruta_mas_corta_m,cambia\n';
+ for(const n of nodes()){if(n===DEST)continue;const r=route(SOL,n),rc=route(COR,n);if(!r){t+=`${n},sin ruta,,,,,\n`;continue;}
+  t+=`${n},${r.ns.join('>')},${f1(SOL.D.get(n))},${f1(sum(r,'d'))},${f1(sum(r,'d')/v/60)},${f1(sum(rc,'d'))},${r.ns.join()===rc.ns.join()?'No':'Si'}\n`;}
+ const o=$('#out');o.hidden=false;o.value=t;o.select();try{navigator.clipboard.writeText(t);}catch(e){}};
+$('#csv').value=EX;apply(EX,POS);
+</script>
+</body>
+</html>
