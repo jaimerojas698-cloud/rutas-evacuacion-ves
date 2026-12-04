@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rutas de evacuación sísmica · Villa El Salvador</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+:root{--bg:#f3f5f7;--card:#fff;--tx:#18202b;--mut:#5d6877;--bd:#d5dbe3;--ac:#1456d6;--me:#cf8f00}
+@media (prefers-color-scheme: dark){:root{--bg:#11161d;--card:#1a212b;--tx:#e8edf3;--mut:#9aa6b5;--bd:#2d3846;--ac:#6ea0ff;--me:#f0b429}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{padding:18px 20px 6px;max-width:1280px;margin:auto}
+h1{font-size:1.45rem;margin:0 0 4px}
+header p{margin:4px 0;color:var(--mut);max-width:75ch}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:16px;padding:14px 20px 28px;max-width:1280px;margin:auto}
+@media(max-width:900px){.app{grid-template-columns:1fr;padding:12px}}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px}
+.card h2{font-size:1rem;margin:0 0 8px}
+#map{height:72vh;min-height:430px;border-radius:8px;z-index:0}
+main{align-self:start;position:sticky;top:12px}
+@media(max-width:900px){main{position:static}}
+aside{display:flex;flex-direction:column;gap:12px}
+label{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:6px 0;font-size:.9rem}
+select,input[type=number],textarea,button{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:6px 8px}
+input[type=number]{width:84px}
+button{cursor:pointer;background:var(--ac);color:#fff;border-color:var(--ac)}
+button.sec{background:var(--bg);color:var(--tx);border-color:var(--bd)}
+textarea{width:100%;min-height:100px;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;margin-bottom:6px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.big{font-size:1.5rem;font-weight:650}
+.mut{color:var(--mut);font-size:.85rem}
+.kpis{display:flex;gap:18px;margin:8px 0}
+.warn{border-left:4px solid var(--me);padding-left:10px;margin:8px 0}
+details summary{cursor:pointer;font-weight:600}
+.tw{max-height:300px;overflow:auto}
+table{border-collapse:collapse;width:100%;font-size:.82rem}
+th,td{padding:4px 6px;border-bottom:1px solid var(--bd);text-align:left}
+tr[data-n]{cursor:pointer}tr.on{background:color-mix(in srgb,var(--ac) 16%,transparent)}
+.nl{background:transparent;border:0;box-shadow:none;font-weight:700;font-size:11px;padding:0;color:#18202b}
+.nl.w{color:#fff}
+.leaflet-tooltip.nl:before{display:none}
+.lg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.82rem;color:var(--mut);margin-top:8px}
+.lg i{display:inline-block;width:22px;height:0;border-top:4px solid;vertical-align:middle;margin-right:5px}
+.foot{font-size:.8rem;color:var(--mut)}
+</style>
+</head>
+<body>
+<header>
+<h1>Rutas de evacuación sísmica hacia el parque</h1>
+<p>Toque su esquina en el mapa y vea el camino más seguro hacia el parque. Cada tramo suma su distancia más una penalización por riesgo.</p>
+<p class="warn"><b>Datos de riesgo preliminares:</b> los niveles de riesgo aún están pendientes de validación en campo. Los resultados ilustran el método y no son un diagnóstico definitivo.</p>
+</header>
+<div class="app">
+<main class="card">
+<div id="map"></div>
+<div class="lg">
+<span><i style="border-color:#2a8a55"></i>Riesgo bajo</span><span><i style="border-color:#cf8f00"></i>Riesgo medio</span><span><i style="border-color:#c13a2c"></i>Riesgo alto</span>
+<span><i style="border-color:#1456d6"></i>Ruta segura</span><span><i style="border-color:#444;border-top-style:dashed"></i>Ruta más corta</span>
+</div>
+<p class="mut" style="margin:8px 0 0">Toque un círculo para elegir su esquina · toque un tramo para simular que queda bloqueado.</p>
+</main>
+<aside>
+<section class="card" id="info"></section>
+<section class="card">
+<h2>Parámetros</h2>
+<label>Grupo <select id="grp"></select></label>
+<label>Esquina de origen <select id="sel"></select></label>
+<label>Penalización riesgo medio (m) <input type="number" id="pm" value="25" min="0"></label>
+<label>Penalización riesgo alto (m) <input type="number" id="pa" value="60" min="0"></label>
+<label>Velocidad al caminar (m/s) <input type="number" id="v" value="1.2" min="0.4" max="2.5" step="0.1"></label>
+<label><span>Mostrar ruta más corta</span><input type="checkbox" id="oShort" checked></label>
+<label><span>Mostrar todas las rutas seguras</span><input type="checkbox" id="oTree"></label>
+<label><span>Grosor según carga (1 evacuado por esquina)</span><input type="checkbox" id="oLoad"></label>
+<div class="row"><button class="sec" id="bRes">Reabrir tramos bloqueados</button></div>
+</section>
+<section class="card"><details>
+<summary>Agregar otro grupo (datos propios)</summary>
+<p class="mut">Tramos: <code>nodo_a,nodo_b,distancia_m,riesgo</code> (Bajo, Medio o Alto). Coordenadas: <code>nodo,latitud,longitud</code>, incluyendo el destino.</p>
+<input id="gn" placeholder="Nombre del grupo" style="width:100%;margin-bottom:6px;font:inherit;padding:6px 8px;border-radius:8px;border:1px solid var(--bd);background:var(--bg);color:var(--tx)">
+<textarea id="csv" placeholder="1,2,50.2,Bajo" spellcheck="false"></textarea>
+<textarea id="crd" placeholder="0,-12.2088,-76.9378" spellcheck="false"></textarea>
+<div class="row"><button id="bApl">Cargar grupo</button></div>
+<p class="mut" id="msg"></p>
+</details></section>
+<section class="card"><details open>
+<summary>Resultados de todas las esquinas</summary>
+<div class="tw"><table id="tab"></table></div>
+<div class="row"><button class="sec" id="bOut">Generar CSV de resultados</button></div>
+<textarea id="out" readonly hidden></textarea>
+</details></section>
+<p class="foot">Herramienta académica basada en el algoritmo de Dijkstra. No reemplaza las indicaciones oficiales de Defensa Civil ni del municipio. Mapas: © colaboradores de OpenStreetMap; imágenes satelitales: Esri. Autores y cómo citar: [completar].</p>
+</aside>
+</div>
+<script>
+const GR={"s2g9": {"nombre": "Sector 2, Grupo 9 (Villa El Salvador)", "destino": 0, "origen_demo": 22, "nodos": {"0": [-12.20888369, -76.9377932], "1": [-12.20842153, -76.9396496], "2": [-12.20800033, -76.93884463], "3": [-12.2077771, -76.93843796], "4": [-12.20753592, -76.93806782], "5": [-12.20706404, -76.93729534], "6": [-12.20877854, -76.93940356], "7": [-12.20860027, -76.93901195], "8": [-12.2083486, -76.93863108], "9": [-12.20785051, -76.93783178], "10": [-12.20764263, -76.93743034], "11": [-12.20744864, -76.93709238], "12": [-12.20953539, -76.93891628], "13": [-12.2093414, -76.93856759], "14": [-12.20841861, -76.93699582], "15": [-12.20820364, -76.93663104], "16": [-12.21031661, -76.93844421], "17": [-12.2100964, -76.9380848], "18": [-12.20989192, -76.93770929], "19": [-12.20941126, -76.93688019], "20": [-12.20920371, -76.93650858], "21": [-12.20901692, -76.93614758], "22": [-12.21070649, -76.93821356], "23": [-12.21024661, -76.93746826], "24": [-12.2100241, -76.93707797], "25": [-12.20978569, -76.93667143], "26": [-12.20935662, -76.93591764]}, "accesos": {"3": [-12.20849925, -76.93799343], "8": [-12.2087241, -76.93836151], "9": [-12.20831246, -76.93761474], "13": [-12.20911844, -76.93812084], "14": [-12.208648, -76.93736346], "18": [-12.2094609, -76.93790495], "19": [-12.2090458, -76.93715818], "24": [-12.2092741, -76.93751918]}, "parque": [7, 10, 20, 17], "aristas": "1,2,101.65,Medio\n2,3,49.38,Bajo\n3,4,51.48,Medio\n4,5,99.86,Bajo\n1,6,52.69,Bajo\n6,7,52.51,Medio\n7,8,50.66,Bajo\n2,8,52.23,Medio\n4,9,52.44,Medio\n9,10,49.59,Bajo\n10,14,98.45,Alto\n10,11,50.43,Alto\n5,11,58.29,Bajo\n11,15,99.31,Bajo\n14,15,51.86,Alto\n7,13,98.56,Alto\n12,13,51.5,Bajo\n6,12,99.32,Bajo\n12,16,99.43,Medio\n16,17,52.04,Medio\n13,17,99.77,Alto\n17,18,48.69,Medio\n19,20,47.09,Bajo\n14,20,102.53,Bajo\n20,21,52.4,Alto\n15,21,100.89,Bajo\n21,26,50.0,Bajo\n25,26,99.92,Bajo\n19,25,50.66,Alto\n24,25,51.41,Bajo\n23,24,50.14,Bajo\n18,23,52.23,Alto\n16,22,51.69,Medio\n22,23,101.18,Bajo\n0,3,102.1,Medio\n0,8,50.0,Alto\n0,9,51.06,Medio\n0,13,50.88,Bajo\n0,14,47.69,Bajo\n0,18,48.62,Alto\n0,19,47.92,Bajo\n0,24,99.79,Alto"}};
+const $=s=>document.querySelector(s),COL={Bajo:'#2a8a55',Medio:'#cf8f00',Alto:'#c13a2c'};
+let G,E=[],XY={},ACC={},DEST=0,SEL=null,BL=new Set(),SOL,COR,map=null,LY=null;
+const pen=()=>({Bajo:0,Medio:+$('#pm').value||0,Alto:+$('#pa').value||0});
+const nodes=()=>[...new Set(E.flatMap(e=>[e.a,e.b]))].sort((x,y)=>x-y);
+const f1=x=>x.toFixed(1);
+
+function parse(t){const o=[];for(const l of t.split(/\r?\n/)){const c=l.split(/[,;\t]/).map(x=>x.trim());
+ if(c.length<4||isNaN(+c[0])||isNaN(+c[1])||isNaN(+c[2]))continue;
+ const r=c[3].charAt(0).toUpperCase()+c[3].slice(1).toLowerCase();
+ if(r in COL&&+c[2]>0)o.push({a:+c[0],b:+c[1],d:+c[2],r});}return o;}
+function solve(mode){const pn=pen(),adj={};
+ E.forEach((e,k)=>{if(BL.has(k))return;const w=mode==='w'?e.d+pn[e.r]:e.d;(adj[e.a]??=[]).push([e.b,w,k]);(adj[e.b]??=[]).push([e.a,w,k]);});
+ const D=new Map([[DEST,0]]),pr=new Map(),dn=new Set();
+ for(;;){let u=null;for(const[n,c]of D)if(!dn.has(n)&&(u===null||c<D.get(u)))u=n;if(u===null)break;dn.add(u);
+  for(const[v,w,k]of adj[u]||[]){const c=D.get(u)+w;if(!D.has(v)||c<D.get(v)-1e-9){D.set(v,c);pr.set(v,[u,k]);}}}
+ return{D,pr};}
+function route(S,n){const ns=[n],es=[];while(n!==DEST){const p=S.pr.get(n);if(!p)return null;es.push(p[1]);n=p[0];ns.push(n);}return{ns,es};}
+const sum=(r,key)=>r.es.reduce((s,k)=>s+(key==='d'?E[k].d:pen()[E[k].r]),0);
+const pos=(n,prev)=>(n===DEST&&prev!=null&&ACC[prev])?ACC[prev]:XY[n];
+const rp=r=>r.ns.map((n,i)=>pos(n,r.ns[i-1]));
+function load(){const c=E.map(()=>0);for(const n of nodes()){if(n===DEST)continue;const r=route(SOL,n);if(r)r.es.forEach(k=>c[k]++);}return c;}
+
+function initMap(){
+ if(typeof L==='undefined'){$('#map').innerHTML='<p class="warn" style="padding:16px">No se pudo cargar el mapa. Revise su conexión a internet y recargue la página.</p>';return;}
+ map=L.map('map',{zoomSnap:.5});
+ const osm=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© colaboradores de OpenStreetMap'}).addTo(map);
+ const sat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Imágenes © Esri'});
+ L.control.layers({'Calles (OpenStreetMap)':osm,'Satélite (Esri)':sat}).addTo(map);
+ LY=L.layerGroup().addTo(map);}
+
+function draw(){if(!map)return;LY.clearLayers();
+ const pn=pen(),N=nodes(),sr=SEL!=null&&SEL!==DEST;
+ const r=sr?route(SOL,SEL):null,rc=sr?route(COR,SEL):null,ld=$('#oLoad').checked?load():null,mx=ld?Math.max(1,...ld):1;
+ if(G.parque)L.polygon(G.parque.map(n=>XY[n]),{color:'#2e8b57',weight:2,fillColor:'#2e8b57',fillOpacity:.15}).addTo(LY);
+ E.forEach((e,k)=>{const bl=BL.has(k);let a=XY[e.a],b=XY[e.b];
+  if(e.a===DEST&&ACC[e.b])a=ACC[e.b];if(e.b===DEST&&ACC[e.a])b=ACC[e.a];
+  const ln=L.polyline([a,b],{color:bl?'#777':COL[e.r],weight:bl?3:(ld?3+9*ld[k]/mx:5),opacity:.9,dashArray:bl?'3 8':null}).addTo(LY);
+  ln.bindTooltip(`Tramo ${e.a}–${e.b}: ${f1(e.d)} m · riesgo ${e.r.toLowerCase()}${bl?' (bloqueado)':''}`,{sticky:true});
+  ln.on('click',()=>{BL.has(k)?BL.delete(k):BL.add(k);refresh();});});
+ for(const k in ACC)L.circleMarker(ACC[k],{radius:4,color:'#2e8b57',fillColor:'#2e8b57',fillOpacity:1,weight:1}).addTo(LY);
+ if($('#oTree').checked)for(const n of N){if(n===DEST)continue;const q=route(SOL,n);if(q)L.polyline(rp(q),{color:'#1456d6',weight:12,opacity:.13}).addTo(LY);}
+ if(rc&&$('#oShort').checked)L.polyline(rp(rc),{color:'#444',weight:5,dashArray:'10 8',opacity:.95}).addTo(LY);
+ if(r)L.polyline(rp(r),{color:'#1456d6',weight:8,opacity:.85}).addTo(LY);
+ for(const n of N){const on=n===SEL,un=!SOL.D.has(n),isD=n===DEST;
+  const m=L.circleMarker(XY[n],{radius:isD?15:(on?15:11),color:'#18202b',weight:on?3:1.5,fillColor:isD||on?'#1456d6':(un?'#c13a2c':'#ffffff'),fillOpacity:1}).addTo(LY);
+  m.bindTooltip(isD?'P':String(n),{permanent:true,direction:'center',className:'nl'+(isD||on||un?' w':'')});
+  if(!isD)m.on('click',()=>{SEL=n;$('#sel').value=n;refresh();});}}
+
+function info(){const el=$('#info'),v=+$('#v').value||1.2;
+ const nb=BL.size?`<p class="warn">Hay ${BL.size} tramo(s) bloqueado(s) en la simulación.</p>`:'';
+ if(SEL==null||SEL===DEST){el.innerHTML='<h2>Su ruta</h2><p>Elija una esquina en el mapa o en la lista.</p>'+nb;return;}
+ const r=route(SOL,SEL),rc=route(COR,SEL);
+ if(!r){el.innerHTML=`<h2>Esquina ${SEL}</h2><p class="warn">Desde esta esquina no hay camino al parque con los tramos abiertos.</p>${nb}`;return;}
+ const d=sum(r,'d'),dc=sum(rc,'d'),pe=sum(r,'p'),pc=sum(rc,'p'),min=d/v/60,same=r.ns.join()===rc.ns.join();
+ el.innerHTML=`<h2>Su ruta desde la esquina ${SEL}</h2><div class="kpis"><div><div class="big">${Math.round(d)} m</div><div class="mut">caminando</div></div><div><div class="big">${min<1?'< 1':f1(min)} min</div><div class="mut">a ${v} m/s</div></div></div>
+ <p><b>Recorrido:</b> ${r.ns.join(' → ')} <span class="mut">(0 = parque)</span></p>`+
+ (same?'<p class="mut">La ruta más corta coincide con la más segura.</p>':`<p class="warn">La ruta más corta (${Math.round(dc)} m) cruza tramos de mayor riesgo (+${Math.round(pc-pe)} m de penalización). La ruta segura añade ${Math.round(d-dc)} m (+${f1(100*(d-dc)/dc)} %) y evita ese riesgo.</p>`)+nb;}
+
+function table(){const v=+$('#v').value||1.2;let h='<tr><th>Esquina</th><th>Costo W (m)</th><th>Dist. (m)</th><th>Min</th><th>¿Cambia?</th></tr>';
+ for(const n of nodes()){if(n===DEST)continue;const r=route(SOL,n),rc=route(COR,n);
+  h+=r?`<tr data-n="${n}" class="${n===SEL?'on':''}"><td>${n}</td><td>${f1(SOL.D.get(n))}</td><td>${f1(sum(r,'d'))}</td><td>${f1(sum(r,'d')/v/60)}</td><td>${r.ns.join()===rc.ns.join()?'No':'Sí'}</td></tr>`:`<tr data-n="${n}"><td>${n}</td><td colspan="4">sin ruta</td></tr>`;}
+ $('#tab').innerHTML=h;}
+
+function fillSel(){$('#sel').innerHTML=nodes().filter(n=>n!==DEST).map(n=>`<option value="${n}">${n}</option>`).join('');if(SEL!=null)$('#sel').value=SEL;}
+function refresh(full){if(full){fillSel();if(map)map.fitBounds(L.latLngBounds(Object.values(XY)).pad(.12));}SOL=solve('w');COR=solve('d');draw();info();table();}
+function loadGroup(id){G=GR[id];E=parse(G.aristas);XY=G.nodos;ACC=G.accesos||{};DEST=G.destino;BL=new Set();SEL=G.origen_demo??nodes().find(n=>n!==DEST);refresh(true);}
+function fillGrp(sel){$('#grp').innerHTML=Object.keys(GR).map(k=>`<option value="${k}">${GR[k].nombre}</option>`).join('');$('#grp').value=sel;}
+
+['pm','pa','v','oShort','oTree','oLoad'].forEach(id=>$('#'+id).addEventListener('input',()=>refresh()));
+$('#sel').onchange=e=>{SEL=+e.target.value;refresh();};
+$('#grp').onchange=e=>loadGroup(e.target.value);
+$('#tab').onclick=e=>{const tr=e.target.closest('tr[data-n]');if(tr){SEL=+tr.dataset.n;$('#sel').value=SEL;refresh();}};
+$('#bRes').onclick=()=>{BL=new Set();refresh();};
+$('#bApl').onclick=()=>{const ar=$('#csv').value,xy={};
+ for(const l of $('#crd').value.split(/\r?\n/)){const c=l.split(/[,;\t]/).map(x=>+x.trim());if(c.length>=3&&c.every(x=>!isNaN(x)))xy[c[0]]=[c[1],c[2]];}
+ const e=parse(ar),miss=[...new Set(e.flatMap(x=>[x.a,x.b]))].filter(n=>!xy[n]);
+ if(!e.length||miss.length){$('#msg').textContent=!e.length?'No se reconoció ningún tramo válido.':'Faltan coordenadas de los nodos: '+miss.join(', ');return;}
+ const id='g'+Date.now();GR[id]={nombre:$('#gn').value||'Grupo nuevo',destino:e[0].a===0||e[0].b===0?0:Math.min(...e.flatMap(x=>[x.a,x.b])),nodos:xy,aristas:ar};
+ fillGrp(id);loadGroup(id);$('#msg').textContent='Grupo cargado.';};
+$('#bOut').onclick=()=>{const v=+$('#v').value||1.2;let t='esquina,ruta_segura,costo_W_m,distancia_m,tiempo_min,ruta_mas_corta_m,cambia\n';
+ for(const n of nodes()){if(n===DEST)continue;const r=route(SOL,n),rc=route(COR,n);if(!r){t+=`${n},sin ruta,,,,,\n`;continue;}
+  t+=`${n},${r.ns.join('>')},${f1(SOL.D.get(n))},${f1(sum(r,'d'))},${f1(sum(r,'d')/v/60)},${f1(sum(rc,'d'))},${r.ns.join()===rc.ns.join()?'No':'Si'}\n`;}
+ const o=$('#out');o.hidden=false;o.value=t;o.select();try{navigator.clipboard.writeText(t);}catch(e){}};
+initMap();fillGrp(Object.keys(GR)[0]);loadGroup(Object.keys(GR)[0]);
+</script>
+</body>
+</html>
