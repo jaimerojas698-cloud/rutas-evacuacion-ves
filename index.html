@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rutas de evacuación sísmica · Villa El Salvador</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
+<style>
+:root{--bg:#f3f5f7;--card:#fff;--tx:#18202b;--mut:#5d6877;--bd:#d5dbe3;--ac:#1456d6;--me:#cf8f00}
+@media (prefers-color-scheme: dark){:root{--bg:#11161d;--card:#1a212b;--tx:#e8edf3;--mut:#9aa6b5;--bd:#2d3846;--ac:#6ea0ff;--me:#f0b429}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{padding:18px 20px 6px;max-width:1280px;margin:auto}
+h1{font-size:1.45rem;margin:0 0 4px}
+header p{margin:4px 0;color:var(--mut);max-width:75ch}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:16px;padding:14px 20px 28px;max-width:1280px;margin:auto}
+@media(max-width:900px){.app{grid-template-columns:1fr;padding:12px}}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px}
+.card h2{font-size:1rem;margin:0 0 8px}
+#map{height:72vh;min-height:430px;border-radius:8px;z-index:0}
+main{align-self:start;position:sticky;top:12px}
+@media(max-width:900px){main{position:static}}
+aside{display:flex;flex-direction:column;gap:12px}
+label{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:6px 0;font-size:.9rem}
+select,input[type=number],textarea,button{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:6px 8px}
+input[type=number]{width:84px}
+button{cursor:pointer;background:var(--ac);color:#fff;border-color:var(--ac)}
+button.sec{background:var(--bg);color:var(--tx);border-color:var(--bd)}
+textarea{width:100%;min-height:100px;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;margin-bottom:6px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.big{font-size:1.5rem;font-weight:650}
+.mut{color:var(--mut);font-size:.85rem}
+.kpis{display:flex;gap:18px;margin:8px 0}
+.warn{border-left:4px solid var(--me);padding-left:10px;margin:8px 0}
+details summary{cursor:pointer;font-weight:600}
+.tw{max-height:300px;overflow:auto}
+table{border-collapse:collapse;width:100%;font-size:.82rem}
+th,td{padding:4px 6px;border-bottom:1px solid var(--bd);text-align:left}
+tr[data-n]{cursor:pointer}tr.on{background:color-mix(in srgb,var(--ac) 16%,transparent)}
+.nl{background:transparent;border:0;box-shadow:none;font-weight:700;font-size:11px;padding:0;color:#18202b}
+.nl.w{color:#fff}
+.leaflet-tooltip.nl:before{display:none}
+.lg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.82rem;color:var(--mut);margin-top:8px}
+.lg i{display:inline-block;width:22px;height:0;border-top:4px solid;vertical-align:middle;margin-right:5px}
+.foot{font-size:.8rem;color:var(--mut)}
+.card[hidden]{display:none}
+.fi label{justify-content:flex-start;gap:8px;margin:3px 0;font-size:.85rem}
+.lv{display:inline-block;padding:2px 12px;border-radius:99px;color:#fff;font-weight:600}
+#ev,#fN,#fF{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:6px 8px}
+#fN,#ev{width:100%;margin-bottom:6px}
+[hidden]{display:none!important}
+#pr{display:none}
+@media print{body>*:not(#pr){display:none!important}#pr{display:block!important;color:#000;background:#fff}.sh{page-break-after:always;padding:6mm}.sh:last-child{page-break-after:auto}body{background:#fff}}
+</style>
+</head>
+<body>
+<header>
+<h1>Rutas de evacuación sísmica hacia el parque</h1>
+<p>Toque su esquina en el mapa y vea el camino más seguro hacia el parque. Cada tramo suma su distancia más una penalización por riesgo.</p>
+<p class="warn"><b>Datos de riesgo preliminares:</b> los niveles de riesgo aún están pendientes de validación en campo. Los resultados ilustran el método y no son un diagnóstico definitivo.</p>
+</header>
+<div class="app">
+<main class="card">
+<div id="map"></div>
+<div class="lg">
+<span><i style="border-color:#2a8a55"></i>Riesgo bajo</span><span><i style="border-color:#cf8f00"></i>Riesgo medio</span><span><i style="border-color:#c13a2c"></i>Riesgo alto</span>
+<span><i style="border-color:#1456d6"></i>Ruta segura</span><span><i style="border-color:#444;border-top-style:dashed"></i>Ruta más corta</span>
+</div>
+<div class="lg" id="lgT" hidden></div>
+<p class="mut" style="margin:8px 0 0">Toque un círculo para elegir su esquina · toque un tramo para simular que queda bloqueado.</p>
+</main>
+<aside>
+<section class="card">
+<button id="bGPS" style="width:100%">Usar mi ubicación</button>
+<p class="mut" id="gM">Detecta la esquina más cercana. Requiere permiso de ubicación.</p>
+<div class="row"><button class="sec" id="bP1">Imprimir croquis de mi esquina</button><button class="sec" id="bPA">Imprimir todas (una hoja por esquina)</button></div>
+<p class="mut">La hoja impresa funciona sin internet y lleva un código QR a esta página.</p>
+</section>
+<section class="card" id="info"></section>
+<section class="card">
+<h2>Parámetros</h2>
+<label>Grupo <select id="grp"></select></label>
+<label>Esquina de origen <select id="sel"></select></label>
+<label>Penalización riesgo medio (m) <input type="number" id="pm" value="25" min="0"></label>
+<label>Penalización riesgo alto (m) <input type="number" id="pa" value="60" min="0"></label>
+<label>Velocidad al caminar (m/s) <input type="number" id="v" value="1.2" min="0.4" max="2.5" step="0.1"></label>
+<label>Modo del mapa <select id="modo"><option value="ruta">Ruta (tocar tramo = bloquear)</option><option value="eval">Evaluar riesgo (tocar tramo = ficha)</option></select></label>
+<label>Fuente de riesgo <select id="fte"></select></label>
+<label><span>Penalización proporcional a la longitud (d·pen/50)</span><input type="checkbox" id="oProp"></label>
+<label><span>Colorear esquinas por tiempo de evacuación</span><input type="checkbox" id="oTime"></label>
+<label>Límites de tiempo (min) <span><input type="number" id="t1" value="2" min="0.5" step="0.5"> <input type="number" id="t2" value="4" min="1" step="0.5"></span></label>
+<label><span>Mostrar ruta más corta</span><input type="checkbox" id="oShort" checked></label>
+<label><span>Mostrar todas las rutas seguras</span><input type="checkbox" id="oTree"></label>
+<label><span>Grosor según carga (1 evacuado por esquina)</span><input type="checkbox" id="oLoad"></label>
+<div class="row"><button class="sec" id="bRes">Reabrir tramos bloqueados</button></div>
+</section>
+<section class="card" id="ficha" hidden>
+<h2 id="fT"></h2>
+<p class="mut">Marque un factor si afecta al menos un tercio del tramo. Las imágenes pueden ser de Street View o de una visita de campo.</p>
+<div class="fi" id="fi"></div>
+<p>Nivel resultante: <span class="lv" id="fL"></span></p>
+<label>Fecha de la imagen o visita <input type="month" id="fF"></label>
+<input id="fN" placeholder="Nota (opcional)">
+<div class="row"><button id="fS">Guardar</button><button class="sec" id="fC">Borrar mi evaluación</button><button class="sec" id="fX">Cerrar</button></div>
+<p class="mut" id="fM"></p>
+</section>
+<section class="card"><details open>
+<summary>Evaluación de riesgo por evaluadores</summary>
+<p class="mut">Cambie el modo del mapa a "Evaluar riesgo" y toque cada tramo. Su trabajo se guarda en este navegador: descargue el CSV con regularidad.</p>
+<input id="ev" placeholder="Evaluador (nombre o iniciales)">
+<p class="mut" id="pg"></p>
+<div class="row"><button id="xE">Descargar CSV</button></div>
+<textarea id="xT" readonly hidden></textarea>
+<p class="mut">Importar la evaluación de otra persona (pegue su CSV):</p>
+<textarea id="iT"></textarea>
+<div class="row"><button class="sec" id="iE">Importar</button></div><p class="mut" id="iM"></p>
+<h2 style="margin-top:12px">Acuerdo entre evaluadores</h2>
+<label>Evaluador A <select id="kA"></select></label><label>Evaluador B <select id="kB"></select></label>
+<div class="row"><button class="sec" id="kC">Calcular kappa</button></div>
+<p class="mut" id="kR" style="white-space:pre-wrap"></p>
+<h2 style="margin-top:12px">Sensibilidad a errores de clasificación</h2>
+<div class="row"><button class="sec" id="bS">Probar con 10 % y 20 % de errores</button></div>
+<p class="mut" id="sR" style="white-space:pre-wrap"></p>
+</details></section>
+<section class="card"><details>
+<summary>Agregar otro grupo (datos propios)</summary>
+<p class="mut">Tramos: <code>nodo_a,nodo_b,distancia_m,riesgo</code> (Bajo, Medio o Alto). Coordenadas: <code>nodo,latitud,longitud</code>, incluyendo el destino.</p>
+<input id="gn" placeholder="Nombre del grupo" style="width:100%;margin-bottom:6px;font:inherit;padding:6px 8px;border-radius:8px;border:1px solid var(--bd);background:var(--bg);color:var(--tx)">
+<textarea id="csv" placeholder="1,2,50.2,Bajo" spellcheck="false"></textarea>
+<textarea id="crd" placeholder="0,-12.2088,-76.9378" spellcheck="false"></textarea>
+<div class="row"><button id="bApl">Cargar grupo</button></div>
+<p class="mut" id="msg"></p>
+</details></section>
+<section class="card"><details open>
+<summary>Resultados de todas las esquinas</summary>
+<div class="tw"><table id="tab"></table></div>
+<div class="row"><button class="sec" id="bOut">Generar CSV de resultados</button></div>
+<textarea id="out" readonly hidden></textarea>
+</details></section>
+<p class="foot">Herramienta académica basada en el algoritmo de Dijkstra. No reemplaza las indicaciones oficiales de Defensa Civil ni del municipio. Mapas: © colaboradores de OpenStreetMap; imágenes satelitales: Esri. Autores y cómo citar: [completar].</p>
+</aside>
+</div>
+<div id="pr"></div>
+<script>
+const GR={"s2g9": {"nombre": "Sector 2, Grupo 9 (Villa El Salvador)", "destino": 0, "origen_demo": 22, "nodos": {"0": [-12.20888369, -76.9377932], "1": [-12.20842153, -76.9396496], "2": [-12.20800033, -76.93884463], "3": [-12.2077771, -76.93843796], "4": [-12.20753592, -76.93806782], "5": [-12.20706404, -76.93729534], "6": [-12.20877854, -76.93940356], "7": [-12.20860027, -76.93901195], "8": [-12.2083486, -76.93863108], "9": [-12.20785051, -76.93783178], "10": [-12.20764263, -76.93743034], "11": [-12.20744864, -76.93709238], "12": [-12.20953539, -76.93891628], "13": [-12.2093414, -76.93856759], "14": [-12.20841861, -76.93699582], "15": [-12.20820364, -76.93663104], "16": [-12.21031661, -76.93844421], "17": [-12.2100964, -76.9380848], "18": [-12.20989192, -76.93770929], "19": [-12.20941126, -76.93688019], "20": [-12.20920371, -76.93650858], "21": [-12.20901692, -76.93614758], "22": [-12.21070649, -76.93821356], "23": [-12.21024661, -76.93746826], "24": [-12.2100241, -76.93707797], "25": [-12.20978569, -76.93667143], "26": [-12.20935662, -76.93591764]}, "accesos": {"3": [-12.20849925, -76.93799343], "8": [-12.2087241, -76.93836151], "9": [-12.20831246, -76.93761474], "13": [-12.20911844, -76.93812084], "14": [-12.208648, -76.93736346], "18": [-12.2094609, -76.93790495], "19": [-12.2090458, -76.93715818], "24": [-12.2092741, -76.93751918]}, "parque": [7, 10, 20, 17], "aristas": "1,2,101.65,Medio\n2,3,49.38,Bajo\n3,4,51.48,Medio\n4,5,99.86,Bajo\n1,6,52.69,Bajo\n6,7,52.51,Medio\n7,8,50.66,Bajo\n2,8,52.23,Medio\n4,9,52.44,Medio\n9,10,49.59,Bajo\n10,14,98.45,Alto\n10,11,50.43,Alto\n5,11,58.29,Bajo\n11,15,99.31,Bajo\n14,15,51.86,Alto\n7,13,98.56,Alto\n12,13,51.5,Bajo\n6,12,99.32,Bajo\n12,16,99.43,Medio\n16,17,52.04,Medio\n13,17,99.77,Alto\n17,18,48.69,Medio\n19,20,47.09,Bajo\n14,20,102.53,Bajo\n20,21,52.4,Alto\n15,21,100.89,Bajo\n21,26,50.0,Bajo\n25,26,99.92,Bajo\n19,25,50.66,Alto\n24,25,51.41,Bajo\n23,24,50.14,Bajo\n18,23,52.23,Alto\n16,22,51.69,Medio\n22,23,101.18,Bajo\n0,3,102.1,Medio\n0,8,50.0,Alto\n0,9,51.06,Medio\n0,13,50.88,Bajo\n0,14,47.69,Bajo\n0,18,48.62,Alto\n0,19,47.92,Bajo\n0,24,99.79,Alto"}};
+const $=s=>document.querySelector(s),COL={Bajo:'#2a8a55',Medio:'#cf8f00',Alto:'#c13a2c'};
+let G,E=[],XY={},ACC={},DEST=0,SEL=null,BL=new Set(),SOL,COR,map=null,LY=null;
+const pe=e=>$('#oProp').checked?e.d*pen()[e.r]/50:pen()[e.r];
+let PO=null;const pen=()=>PO||({Bajo:0,Medio:+$('#pm').value||0,Alto:+$('#pa').value||0});
+const nodes=()=>[...new Set(E.flatMap(e=>[e.a,e.b]))].sort((x,y)=>x-y);
+const f1=x=>x.toFixed(1);
+
+function parse(t){const o=[];for(const l of t.split(/\r?\n/)){const c=l.split(/[,;\t]/).map(x=>x.trim());
+ if(c.length<4||isNaN(+c[0])||isNaN(+c[1])||isNaN(+c[2]))continue;
+ const r=c[3].charAt(0).toUpperCase()+c[3].slice(1).toLowerCase();
+ if(r in COL&&+c[2]>0)o.push({a:+c[0],b:+c[1],d:+c[2],r,r0:r});}return o;}
+function solve(mode){const pn=pen(),adj={};
+ E.forEach((e,k)=>{if(BL.has(k))return;const w=mode==='w'?e.d+pe(e):e.d;(adj[e.a]??=[]).push([e.b,w,k]);(adj[e.b]??=[]).push([e.a,w,k]);});
+ const D=new Map([[DEST,0]]),pr=new Map(),dn=new Set();
+ for(;;){let u=null;for(const[n,c]of D)if(!dn.has(n)&&(u===null||c<D.get(u)))u=n;if(u===null)break;dn.add(u);
+  for(const[v,w,k]of adj[u]||[]){const c=D.get(u)+w;if(!D.has(v)||c<D.get(v)-1e-9){D.set(v,c);pr.set(v,[u,k]);}}}
+ return{D,pr};}
+function route(S,n){const ns=[n],es=[];while(n!==DEST){const p=S.pr.get(n);if(!p)return null;es.push(p[1]);n=p[0];ns.push(n);}return{ns,es};}
+const sum=(r,key)=>r.es.reduce((s,k)=>s+(key==='d'?E[k].d:pe(E[k])),0);
+const pos=(n,prev)=>(n===DEST&&prev!=null&&ACC[prev])?ACC[prev]:XY[n];
+const rp=r=>r.ns.map((n,i)=>pos(n,r.ns[i-1]));
+function load(){const c=E.map(()=>0);for(const n of nodes()){if(n===DEST)continue;const r=route(SOL,n);if(r)r.es.forEach(k=>c[k]++);}return c;}
+
+function initMap(){
+ if(typeof L==='undefined'){$('#map').innerHTML='<p class="warn" style="padding:16px">No se pudo cargar el mapa. Revise su conexión a internet y recargue la página.</p>';return;}
+ map=L.map('map',{zoomSnap:.5});
+ const osm=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© colaboradores de OpenStreetMap'}).addTo(map);
+ const sat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Imágenes © Esri'});
+ L.control.layers({'Calles (OpenStreetMap)':osm,'Satélite (Esri)':sat}).addTo(map);
+ LY=L.layerGroup().addTo(map);}
+
+function draw(){if(!map)return;LY.clearLayers();
+ const pn=pen(),N=nodes(),sr=SEL!=null&&SEL!==DEST;
+ const r=sr?route(SOL,SEL):null,rc=sr?route(COR,SEL):null,ld=$('#oLoad').checked?load():null,mx=ld?Math.max(1,...ld):1;
+ if(G.parque)L.polygon(G.parque.map(n=>XY[n]),{color:'#2e8b57',weight:2,fillColor:'#2e8b57',fillOpacity:.15}).addTo(LY);
+ E.forEach((e,k)=>{const bl=BL.has(k);let a=XY[e.a],b=XY[e.b];
+  if(e.a===DEST&&ACC[e.b])a=ACC[e.b];if(e.b===DEST&&ACC[e.a])b=ACC[e.a];
+  const ln=L.polyline([a,b],{color:bl?'#777':COL[e.r],weight:bl?3:(ld?3+9*ld[k]/mx:5),opacity:.9,dashArray:bl?'3 8':null}).addTo(LY);
+  ln.bindTooltip(`Tramo ${e.a}–${e.b}: ${f1(e.d)} m · riesgo ${e.r.toLowerCase()}${bl?' (bloqueado)':''}`,{sticky:true});
+  ln.on('click',()=>{if($('#modo').value==='eval'){openFicha(k);return;}BL.has(k)?BL.delete(k):BL.add(k);refresh();});});
+ for(const k in ACC)L.circleMarker(ACC[k],{radius:4,color:'#2e8b57',fillColor:'#2e8b57',fillOpacity:1,weight:1}).addTo(LY);
+ if($('#oTree').checked)for(const n of N){if(n===DEST)continue;const q=route(SOL,n);if(q)L.polyline(rp(q),{color:'#1456d6',weight:12,opacity:.13}).addTo(LY);}
+ if(rc&&$('#oShort').checked)L.polyline(rp(rc),{color:'#444',weight:5,dashArray:'10 8',opacity:.95}).addTo(LY);
+ if(r)L.polyline(rp(r),{color:'#1456d6',weight:8,opacity:.85}).addTo(LY);
+ for(const n of N){const on=n===SEL,un=!SOL.D.has(n),isD=n===DEST;
+  const m=L.circleMarker(XY[n],{radius:isD?15:(on?15:11),color:'#18202b',weight:on?3:1.5,fillColor:isD?'#1456d6':(tcol(n)||(on?'#1456d6':(un?'#c13a2c':'#ffffff'))),fillOpacity:1}).addTo(LY);
+  m.bindTooltip(isD?'P':String(n),{permanent:true,direction:'center',className:'nl'+((isD||(tcol(n)?tcol(n)!=='#f0b429':(on||un)))?' w':'')});
+  if(!isD)m.on('click',()=>{SEL=n;$('#sel').value=n;refresh();});}}
+
+function info(){const el=$('#info'),v=+$('#v').value||1.2;
+ const nb=BL.size?`<p class="warn">Hay ${BL.size} tramo(s) bloqueado(s) en la simulación.</p>`:'';
+ if(SEL==null||SEL===DEST){el.innerHTML='<h2>Su ruta</h2><p>Elija una esquina en el mapa o en la lista.</p>'+nb;return;}
+ const r=route(SOL,SEL),rc=route(COR,SEL);
+ if(!r){el.innerHTML=`<h2>Esquina ${SEL}</h2><p class="warn">Desde esta esquina no hay camino al parque con los tramos abiertos.</p>${nb}`;return;}
+ const d=sum(r,'d'),dc=sum(rc,'d'),pe=sum(r,'p'),pc=sum(rc,'p'),min=d/v/60,same=r.ns.join()===rc.ns.join();
+ el.innerHTML=`<h2>Su ruta desde la esquina ${SEL}</h2><div class="kpis"><div><div class="big">${Math.round(d)} m</div><div class="mut">caminando</div></div><div><div class="big">${min<1?'< 1':f1(min)} min</div><div class="mut">a ${v} m/s</div></div></div>
+ <p><b>Recorrido:</b> ${r.ns.join(' → ')} <span class="mut">(0 = parque)</span></p>${robTxt(SEL)}`+
+ (same?'<p class="mut">La ruta más corta coincide con la más segura.</p>':`<p class="warn">La ruta más corta (${Math.round(dc)} m) cruza tramos de mayor riesgo (+${Math.round(pc-pe)} m de penalización). La ruta segura añade ${Math.round(d-dc)} m (+${f1(100*(d-dc)/dc)} %) y evita ese riesgo.</p>`)+nb;}
+
+function table(){const v=+$('#v').value||1.2;let h='<tr><th>Esquina</th><th>Costo W (m)</th><th>Dist. (m)</th><th>Min</th><th>¿Cambia?</th><th>Robustez</th></tr>';
+ for(const n of nodes()){if(n===DEST)continue;const r=route(SOL,n),rc=route(COR,n);
+  h+=r?`<tr data-n="${n}" class="${n===SEL?'on':''}"><td>${n}</td><td>${f1(SOL.D.get(n))}</td><td>${f1(sum(r,'d'))}</td><td>${f1(sum(r,'d')/v/60)}</td><td>${r.ns.join()===rc.ns.join()?'No':'Sí'}</td><td>${Math.round(ROB[n])} %</td></tr>`:`<tr data-n="${n}"><td>${n}</td><td colspan="5">sin ruta</td></tr>`;}
+ $('#tab').innerHTML=h;}
+
+function fillSel(){$('#sel').innerHTML=nodes().filter(n=>n!==DEST).map(n=>`<option value="${n}">${n}</option>`).join('');if(SEL!=null)$('#sel').value=SEL;}
+function refresh(full){if(full){fillSel();if(map)map.fitBounds(L.latLngBounds(Object.values(XY)).pad(.12));}SOL=solve('w');COR=solve('d');rob();draw();legT();info();table();}
+function loadGroup(id){GID=id;G=GR[id];E=parse(G.aristas);XY=G.nodos;ACC=G.accesos||{};DEST=G.destino;BL=new Set();SEL=G.origen_demo??nodes().find(n=>n!==DEST);const hh=/^#e(\d+)$/.exec(location.hash);if(hh&&nodes().includes(+hh[1])&&+hh[1]!==DEST)SEL=+hh[1];fillFte();refresh(true);}
+function fillGrp(sel){$('#grp').innerHTML=Object.keys(GR).map(k=>`<option value="${k}">${GR[k].nombre}</option>`).join('');$('#grp').value=sel;}
+
+
+let GID,EVS={},FK=null;try{EVS=JSON.parse(localStorage.getItem('evalVES1')||'{}');}catch(e){}
+const EVd=()=>(EVS[GID]??={}),sv=()=>{try{localStorage.setItem('evalVES1',JSON.stringify(EVS));}catch(e){}},key=e=>e.a+'-'+e.b;
+const NIV=f=>{const n=[...f.slice(0,6)].filter(x=>x==='1').length;return f.slice(6).includes('1')||n>=3?'Alto':n>=1?'Medio':'Bajo';};
+const FL=['V1 Ancho libre menor a 4 m','V2 Obstáculos que reducen el paso (vehículos, comercio, materiales)','V3 Veredas deterioradas o inexistentes','E1 Postes inclinados o cableado aéreo denso','E2 Fachadas, parapetos o cercos deteriorados','E3 Elementos que pueden caer (tanques, letreros, voladizos)','C1 CRÍTICO: pasaje menor a 3 m libres','C2 CRÍTICO: material precario o muros sin refuerzo (más de la mitad del frente)','C3 CRÍTICO: rejas o portones que bloquean el paso'];
+function applyLv(){const d=EVd()[$('#fte').value];E.forEach(e=>{e.r=(d&&d[key(e)])?d[key(e)].n:e.r0;});}
+function prog(){const ev=$('#ev').value.trim();$('#pg').textContent=ev?`Evaluados por ${ev}: ${Object.keys(EVd()[ev]||{}).length} de ${E.length} tramos.`:'Escriba su nombre o iniciales para comenzar.';}
+function fillFte(){const cur=$('#fte').value,ks=Object.keys(EVd()),s=$('#fte');s.innerHTML='';s.add(new Option('Datos originales (preliminares)',''));ks.forEach(k=>s.add(new Option('Evaluación: '+k,k)));s.value=ks.includes(cur)?cur:'';
+ ['#kA','#kB'].forEach((id,j)=>{const t=$(id);t.innerHTML='';ks.forEach(k=>t.add(new Option(k,k)));if(ks[j])t.value=ks[j];});applyLv();prog();}
+function lvShow(){const f=[...$('#fi').querySelectorAll('input')].map(x=>x.checked?'1':'0').join(''),n=NIV(f);$('#fL').textContent=`${n} (+${pen()[n]} m)`;$('#fL').style.background=COL[n];return{f,n};}
+function openFicha(k){FK=k;const e=E[k],d=EVd()[$('#ev').value.trim()]?.[key(e)];
+ $('#fi').innerHTML=FL.map((t,i)=>`<label><input type="checkbox" ${d&&d.f[i]==='1'?'checked':''}> ${t}</label>`).join('');
+ $('#fi').onchange=lvShow;$('#fT').textContent=`Tramo ${e.a}–${e.b} · ${f1(e.d)} m · dato original: ${e.r0}`;
+ $('#fF').value=d?.fecha||'';$('#fN').value=d?.nota||'';$('#fM').textContent='';$('#ficha').hidden=false;lvShow();$('#ficha').scrollIntoView({block:'nearest'});}
+$('#fX').onclick=()=>{$('#ficha').hidden=true;};
+$('#ev').oninput=prog;
+$('#fS').onclick=()=>{const ev=$('#ev').value.trim();
+ if(!ev){$('#fM').textContent='Escriba el nombre o las iniciales del evaluador.';return;}
+ if(!$('#fF').value){$('#fM').textContent='Indique la fecha de la imagen o de la visita.';return;}
+ const{f,n}=lvShow();(EVd()[ev]??={})[key(E[FK])]={f,n,fecha:$('#fF').value,nota:$('#fN').value};sv();
+ fillFte();$('#fte').value=ev;applyLv();prog();refresh();$('#fM').textContent='Guardado.';};
+$('#fC').onclick=()=>{const ev=$('#ev').value.trim(),d=EVd()[ev];if(d){delete d[key(E[FK])];sv();}fillFte();$('#fte').value=d&&Object.keys(d).length?ev:'';applyLv();refresh();$('#ficha').hidden=true;};
+$('#fte').onchange=()=>{applyLv();refresh();};
+$('#xE').onclick=()=>{const r=[];for(const[ev,d]of Object.entries(EVd()))for(const[t,x]of Object.entries(d))r.push([t,ev.replace(/,/g,' '),...x.f.split(''),x.n,x.fecha,'"'+(x.nota||'').replace(/"/g,'""')+'"'].join(','));
+ const t='tramo,evaluador,V1,V2,V3,E1,E2,E3,C1,C2,C3,nivel,fecha_imagen,nota\n'+r.join('\n');$('#xT').hidden=false;$('#xT').value=t;
+ try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv'}));a.download='evaluacion_riesgo.csv';a.click();}catch(e){}};
+$('#iE').onclick=()=>{const ks=new Set(E.map(key));let n=0;
+ for(const l of $('#iT').value.split(/\r?\n/)){const c=l.split(',');if(c.length<13||!ks.has(c[0].trim()))continue;const f=c.slice(2,11).join('');if(!/^[01]{9}$/.test(f))continue;
+  (EVd()[c[1].trim()]??={})[c[0].trim()]={f,n:NIV(f),fecha:c[12].trim(),nota:c.slice(13).join(',').replace(/^"|"$/g,'').replace(/""/g,'"')};n++;}
+ sv();fillFte();$('#iM').textContent=n?`${n} evaluaciones importadas.`:'No se reconoció ninguna fila válida.';};
+function kappa(a,b){const ks=Object.keys(a).filter(k=>b[k]),L=['Bajo','Medio','Alto'],N=ks.length;if(!N)return null;
+ const m=[[0,0,0],[0,0,0],[0,0,0]];ks.forEach(k=>m[L.indexOf(a[k].n)][L.indexOf(b[k].n)]++);
+ const r=m.map(x=>x.reduce((s,v)=>s+v,0)/N),c=[0,1,2].map(j=>m.reduce((s,x)=>s+x[j],0)/N);let po=0,pe0=0,dw=0,de=0;
+ for(let i=0;i<3;i++){po+=m[i][i]/N;pe0+=r[i]*c[i];for(let j=0;j<3;j++){const w=Math.abs(i-j)/2;dw+=w*m[i][j]/N;de+=w*r[i]*c[j];}}
+ return{N,po,k:(po-pe0)/(1-pe0),kw:1-dw/de,dis:ks.filter(k=>a[k].n!==b[k].n)};}
+$('#kC').onclick=()=>{const d=EVd(),a=d[$('#kA').value],b=d[$('#kB').value],o=$('#kR');
+ if(!a||!b||$('#kA').value===$('#kB').value){o.textContent='Elija dos evaluadores distintos (importe el CSV del segundo si hace falta).';return;}
+ const q=kappa(a,b);if(!q){o.textContent='No hay tramos evaluados por ambos.';return;}
+ const lab=x=>isNaN(x)?'no definido':x<.21?'escaso':x<.41?'débil':x<.61?'moderado':x<.81?'sustancial':'casi perfecto';
+ o.textContent=`Tramos comparados: ${q.N}\nAcuerdo observado: ${f1(100*q.po)} %\nKappa de Cohen: ${q.k.toFixed(2)} (${lab(q.k)})\nKappa ponderado lineal: ${q.kw.toFixed(2)} (${lab(q.kw)})\nDesacuerdos (${q.dis.length}): ${q.dis.join(', ')||'ninguno'}`;};
+$('#bS').onclick=()=>{const ids=nodes().filter(n=>n!==DEST),sig=S=>ids.map(n=>route(S,n)?.ns.join()),br=sig(solve('w')),L=['Bajo','Medio','Alto'],orig=E.map(e=>e.r);let out='';
+ for(const p of[.1,.2]){const res=[];for(let t=0;t<200;t++){E.forEach((e,i)=>{e.r=Math.random()<p?L.filter(x=>x!==orig[i])[Math.random()<.5?0:1]:orig[i];});
+  const sg=sig(solve('w'));res.push(sg.filter((x,i)=>x!==br[i]).length);}
+  res.sort((a,b)=>a-b);out+=`Con ${p*100} % de tramos mal clasificados: cambian en promedio ${f1(res.reduce((s,x)=>s+x,0)/res.length)} rutas (percentil 95: ${res[Math.floor(.95*res.length)]}; máximo: ${res[res.length-1]}) de ${ids.length}.\n`;}
+ E.forEach((e,i)=>e.r=orig[i]);$('#sR').textContent=out+'(200 repeticiones al azar por nivel de error)';};
+
+
+let ROB={},NC=0,UM=null;
+function rob(){ROB={};NC=0;const ids=nodes().filter(n=>n!==DEST),base={};ids.forEach(n=>{base[n]=route(SOL,n)?.ns.join();ROB[n]=0;});
+ for(const pm of[0,5,10,15,20,25,30,40,50,75,100])for(const pa of[0,10,20,30,40,50,60,80,100,150,200,300]){if(pa<pm||(pm===0&&pa===0))continue;
+  PO={Bajo:0,Medio:pm,Alto:pa};const S=solve('w');NC++;ids.forEach(n=>{if(route(S,n)?.ns.join()===base[n])ROB[n]++;});}
+ PO=null;ids.forEach(n=>ROB[n]=NC?100*ROB[n]/NC:0);}
+function robTxt(n){const b=ROB[n];if(b==null)return'';const l=b>=90?'robusta':b>=60?'moderadamente sensible':'sensible';
+ return `<p class="mut"><b>Robustez:</b> esta ruta se mantiene en ${Math.round(b)} % de las ${NC} combinaciones de penalización probadas (${l}).${b<90?' Tómela como una opción entre varias, no como la única correcta.':''}</p>`;}
+function tcol(n){if(!$('#oTime').checked||n===DEST)return null;const r=route(SOL,n);if(!r)return'#6b7280';
+ const m=sum(r,'d')/(+$('#v').value||1.2)/60,a=+$('#t1').value||2,b=+$('#t2').value||4;return m<=a?'#2a8a55':m<=b?'#f0b429':'#c13a2c';}
+function legT(){const g=$('#lgT'),a=+$('#t1').value||2,b=+$('#t2').value||4;g.hidden=!$('#oTime').checked;if(g.hidden)return;
+ const c=[0,0,0,0];let mx=0;for(const n of nodes()){if(n===DEST)continue;const r=route(SOL,n);if(!r){c[3]++;continue;}const m=sum(r,'d')/(+$('#v').value||1.2)/60;mx=Math.max(mx,m);c[m<=a?0:m<=b?1:2]++;}
+ const k=(col,t)=>`<span><i style="border-color:${col};border-top-width:10px"></i>${t}</span>`;
+ g.innerHTML=k('#2a8a55',`hasta ${a} min: ${c[0]} esquinas`)+k('#f0b429',`${a} a ${b} min: ${c[1]}`)+k('#c13a2c',`más de ${b} min: ${c[2]}`)+(c[3]?k('#6b7280',`sin ruta: ${c[3]}`):'')+`<span>Máximo: ${f1(mx)} min</span>`;}
+function hv(a,b){const R=6371008.8,q=Math.PI/180;return R*Math.hypot((b[1]-a[1])*q*Math.cos((a[0]+b[0])/2*q),(b[0]-a[0])*q);}
+$('#bGPS').onclick=()=>{const m=$('#gM');if(!navigator.geolocation){m.textContent='Este dispositivo no permite obtener la ubicación.';return;}
+ m.textContent='Buscando su ubicación...';
+ navigator.geolocation.getCurrentPosition(p=>{const u=[p.coords.latitude,p.coords.longitude];let bn=null,bd=1e9;
+  for(const n of nodes()){if(n===DEST)continue;const d=hv(u,XY[n]);if(d<bd){bd=d;bn=n;}}
+  if(map){UM&&map.removeLayer(UM);UM=L.circleMarker(u,{radius:9,color:'#fff',weight:3,fillColor:'#e11d48',fillOpacity:1}).addTo(map);}
+  if(bd>300){m.textContent=`Parece estar fuera de este grupo (la esquina más cercana está a ${Math.round(bd)} m). Elija su esquina en el mapa.`;if(map)map.panTo(u);return;}
+  SEL=bn;$('#sel').value=bn;refresh();m.textContent=`Esquina más cercana: ${bn}, a ${Math.round(bd)} m (precisión del GPS: ±${Math.round(p.coords.accuracy)} m).`;},
+  ()=>{m.textContent='No se pudo obtener la ubicación. Revise el permiso del navegador o elija su esquina en el mapa.';},{enableHighAccuracy:true,timeout:15000,maximumAge:30000});};
+function croquis(n){const r=route(SOL,n);if(!r)return'';const W=560,H=520,k=111320,c0=XY[DEST],P=a=>[(a[1]-c0[1])*k*Math.cos(c0[0]*Math.PI/180),(a[0]-c0[0])*k];
+ const ps=Object.values(XY).map(P),xs=ps.map(q=>q[0]),ys=ps.map(q=>q[1]),x0=Math.min(...xs),y1=Math.max(...ys),s=Math.min((W-70)/(Math.max(...xs)-x0),(H-70)/(y1-Math.min(...ys)));
+ const T=a=>{const q=P(a);return[35+(q[0]-x0)*s,35+(y1-q[1])*s];},pt=q=>T(q).map(x=>x.toFixed(1)).join(',');
+ let g=`<svg viewBox="0 0 ${W} ${H}" width="100%" style="border:1px solid #888">`;
+ if(G.parque)g+=`<polygon points="${G.parque.map(i=>pt(XY[i])).join(' ')}" fill="#d9f2e3" stroke="#2e8b57" stroke-width="2"/>`;
+ E.forEach(e=>{let a=XY[e.a],b=XY[e.b];if(e.a===DEST&&ACC[e.b])a=ACC[e.b];if(e.b===DEST&&ACC[e.a])b=ACC[e.a];g+=`<polyline points="${pt(a)} ${pt(b)}" stroke="#999" stroke-width="2" fill="none"/>`;});
+ g+=`<polyline points="${rp(r).map(pt).join(' ')}" stroke="#000" stroke-width="7" fill="none" stroke-linejoin="round" stroke-linecap="round"/>`;
+ for(const m of nodes()){const t=T(XY[m]),o=m===n,d=m===DEST,on=r.ns.includes(m);
+  g+=`<circle cx="${t[0].toFixed(1)}" cy="${t[1].toFixed(1)}" r="${o?14:d?12:9}" fill="${o?'#e11d48':d?'#2e8b57':'#fff'}" stroke="#000" stroke-width="${on?2.5:1}"/><text x="${t[0].toFixed(1)}" y="${(t[1]+3.5).toFixed(1)}" text-anchor="middle" font-size="${o?12:9}" font-weight="700" fill="${o||d?'#fff':'#000'}">${d?'P':m}</text>`;}
+ const sb=50*s;return g+`<line x1="35" y1="${H-14}" x2="${35+sb}" y2="${H-14}" stroke="#000" stroke-width="3"/><text x="${40+sb}" y="${H-10}" font-size="11">50 m</text><text x="${W-60}" y="26" font-size="14" font-weight="700">N ↑</text></svg>`;}
+function sheet(n){const r=route(SOL,n),v=+$('#v').value||1.2;if(!r)return'';const d=sum(r,'d'),url=location.href.split('#')[0]+'#e'+n;
+ let qr='';try{qr=`<img src="${new QRious({value:url,size:150}).toDataURL()}" width="130" height="130" alt="Código QR">`;}catch(e){}
+ const legs=r.es.map((k,i)=>`<li>De la esquina ${r.ns[i]} ${r.ns[i+1]===DEST?'al parque':'a la esquina '+r.ns[i+1]}: ${Math.round(E[k].d)} m (riesgo ${E[k].r.toLowerCase()})</li>`).join('');
+ return `<div class="sh"><h2 style="margin:0">Ruta de evacuación sísmica · esquina ${n}</h2><p style="margin:2px 0 8px">${G.nombre}</p>
+ <div style="display:flex;gap:14px"><div style="flex:1">${croquis(n)}</div><div style="width:150px;text-align:center">${qr}<p style="font-size:11px;word-break:break-all">Escanee para abrir esta ruta en su celular<br>${url}</p></div></div>
+ <p><b>${Math.round(d)} m · unos ${f1(d/v/60)} min caminando</b> (a ${v} m/s) · robustez de la ruta: ${Math.round(ROB[n])} %</p><ol style="line-height:1.6">${legs}</ol>
+ <p style="font-size:12px">Punto rojo: su esquina. Línea negra: ruta más segura. P: parque (zona segura). Datos de riesgo preliminares; no reemplaza las indicaciones de Defensa Civil. Si el sismo corta la señal, use esta hoja.</p></div>`;}
+function imprimir(ns){$('#pr').innerHTML=ns.map(sheet).join('');setTimeout(()=>window.print(),150);}
+$('#bP1').onclick=()=>{if(SEL!=null&&SEL!==DEST)imprimir([SEL]);};
+$('#bPA').onclick=()=>imprimir(nodes().filter(n=>n!==DEST));
+
+['pm','pa','v','oShort','oTree','oLoad','oProp','modo','oTime','t1','t2'].forEach(id=>$('#'+id).addEventListener('input',()=>refresh()));
+$('#sel').onchange=e=>{SEL=+e.target.value;refresh();};
+$('#grp').onchange=e=>loadGroup(e.target.value);
+$('#tab').onclick=e=>{const tr=e.target.closest('tr[data-n]');if(tr){SEL=+tr.dataset.n;$('#sel').value=SEL;refresh();}};
+$('#bRes').onclick=()=>{BL=new Set();refresh();};
+$('#bApl').onclick=()=>{const ar=$('#csv').value,xy={};
+ for(const l of $('#crd').value.split(/\r?\n/)){const c=l.split(/[,;\t]/).map(x=>+x.trim());if(c.length>=3&&c.every(x=>!isNaN(x)))xy[c[0]]=[c[1],c[2]];}
+ const e=parse(ar),miss=[...new Set(e.flatMap(x=>[x.a,x.b]))].filter(n=>!xy[n]);
+ if(!e.length||miss.length){$('#msg').textContent=!e.length?'No se reconoció ningún tramo válido.':'Faltan coordenadas de los nodos: '+miss.join(', ');return;}
+ const id='g'+Date.now();GR[id]={nombre:$('#gn').value||'Grupo nuevo',destino:e[0].a===0||e[0].b===0?0:Math.min(...e.flatMap(x=>[x.a,x.b])),nodos:xy,aristas:ar};
+ fillGrp(id);loadGroup(id);$('#msg').textContent='Grupo cargado.';};
+$('#bOut').onclick=()=>{const v=+$('#v').value||1.2;let t='esquina,ruta_segura,costo_W_m,distancia_m,tiempo_min,ruta_mas_corta_m,cambia,robustez_pct\n';
+ for(const n of nodes()){if(n===DEST)continue;const r=route(SOL,n),rc=route(COR,n);if(!r){t+=`${n},sin ruta,,,,,,\n`;continue;}
+  t+=`${n},${r.ns.join('>')},${f1(SOL.D.get(n))},${f1(sum(r,'d'))},${f1(sum(r,'d')/v/60)},${f1(sum(rc,'d'))},${r.ns.join()===rc.ns.join()?'No':'Si'},${Math.round(ROB[n])}\n`;}
+ const o=$('#out');o.hidden=false;o.value=t;o.select();try{navigator.clipboard.writeText(t);}catch(e){}};
+initMap();fillGrp(Object.keys(GR)[0]);loadGroup(Object.keys(GR)[0]);
+</script>
+</body>
+</html>
