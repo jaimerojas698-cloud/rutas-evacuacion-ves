@@ -1,0 +1,9 @@
+acceso;desde_esquina (nodo);posicion_en_el_esquema;lat_esquina;lon_esquina;distancia_esquina_a_borde_parque_m (tabla);distancia_esquina_a_centro_parque_m;direccion_hacia_el_parque;lat_estimada (solo referencia);lon_estimada (solo referencia);LATITUD_ACCESO (completar);LONGITUD_ACCESO (completar);enlace_para_abrir_la_esquina_en_Google_Maps
+A-3;3;arriba, centro;-12.2077771;-76.93843796;102.1;142;Sureste;-12.208575;-76.93797306;-12.20849925;-76.93799343;https://www.google.com/maps/search/?api=1&query=-12.2077771,-76.93843796
+A-8;8;arriba-izquierda;-12.2083486;-76.93863108;50;109;Sureste;-12.20859456;-76.93824594;-12.2087241;-76.93836151;https://www.google.com/maps/search/?api=1&query=-12.2083486,-76.93863108
+A-9;9;arriba-derecha;-12.20785051;-76.93783178;51.06;115;Sur;-12.2083094;-76.93781464;-12.20831246;-76.93761474;https://www.google.com/maps/search/?api=1&query=-12.20785051,-76.93783178
+A-13;13;izquierda;-12.2093414;-76.93856759;50.88;98;Noreste;-12.20910462;-76.93816698;-12.20911844;-76.93812084;https://www.google.com/maps/search/?api=1&query=-12.2093414,-76.93856759
+A-14;14;derecha;-12.20841861;-76.93699582;47.69;101;Suroeste;-12.20863839;-76.93737263;-12.208648;-76.93736346;https://www.google.com/maps/search/?api=1&query=-12.20841861,-76.93699582
+A-18;18;abajo-izquierda;-12.20989192;-76.93770929;48.62;112;Norte;-12.20945611;-76.93774556;-12.2094609;-76.93790495;https://www.google.com/maps/search/?api=1&query=-12.20989192,-76.93770929
+A-19;19;abajo-derecha;-12.20941126;-76.93688019;47.92;115;Noroeste;-12.20919194;-76.93725975;-12.2090458;-76.93715818;https://www.google.com/maps/search/?api=1&query=-12.20941126,-76.93688019
+A-24;24;abajo, centro;-12.2100241;-76.93707797;99.79;149;Noroeste;-12.20925898;-76.93755783;-12.2092741;-76.93751918;https://www.google.com/maps/search/?api=1&query=-12.2100241,-76.93707797
