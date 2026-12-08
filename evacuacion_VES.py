@@ -11,7 +11,7 @@ Reproduce y amplía el modelo del artículo:
   3. Dijkstra solo con distancia                       ("ruta más corta").
   4. Tabla de iteraciones del etiquetado (para el apéndice / validación manual).
   5. Análisis de sensibilidad de las penalizaciones.
-  6. Carga por tramo y por nodo (OPCIÓN A: cada esquina aporta 1 evacuado).
+  6. Carga por tramo y por nodo (supuesto: cada esquina aporta 1 evacuado).
   7. Simulación de bloqueos (colapso de un tramo) y resiliencia de la red.
   8. Figuras (PNG 300 dpi) y tablas (CSV).
 
